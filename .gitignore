@@ -1,0 +1,35 @@
+# .gitignore for .NET WPF Project (RotinaDISM)
+
+# Build folders
+bin/
+obj/
+publish_portable/
+Installer/bin/
+Installer/obj/
+
+# IDE files
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# NuGet packages
+packages/
+*.nuget.props
+*.nuget.targets
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Executables and Installer outputs in root or build dirs
+RotinaDISM.msi
+*.log
+log.txt
+processes.txt
+pwd.txt
+pwd_relative.txt
+pwd_search.txt

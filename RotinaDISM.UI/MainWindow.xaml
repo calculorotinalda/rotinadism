@@ -1,0 +1,113 @@
+<Window x:Class="RotinaDISM.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:vm="clr-namespace:RotinaDISM.Application.ViewModels;assembly=RotinaDISM.Application"
+        Title="RotinaDISM" Height="780" Width="1200"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar Navigation Menu -->
+        <Border Grid.Column="0" Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="80" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Brand Logo / Header -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="Shield24" FontSize="28" Foreground="{DynamicResource SystemAccentColorBrush}" />
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="RotinaDISM" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Premium v2.6.8" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Lateral Menu List -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10,0,10,0">
+                        <ui:Button Content="{DynamicResource MenuDashboard}" Icon="Home24" Command="{Binding NavigateCommand}" CommandParameter="Dashboard" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuLimpeza}" Icon="Delete24" Command="{Binding NavigateCommand}" CommandParameter="Cleaner" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuDISM}" Icon="Settings24" Command="{Binding NavigateCommand}" CommandParameter="Dism" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuDrivers}" Icon="Hardware24" Command="{Binding NavigateCommand}" CommandParameter="Drivers" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuServicos}" Icon="Services24" Command="{Binding NavigateCommand}" CommandParameter="Services" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuInicializacao}" Icon="Rocket24" Command="{Binding NavigateCommand}" CommandParameter="Startup" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuUpdates}" Icon="ArrowSync24" Command="{Binding NavigateCommand}" CommandParameter="Updates" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuTweaks}" Icon="WrenchScrewdriver24" Command="{Binding NavigateCommand}" CommandParameter="Tweaks" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuRede}" Icon="Network24" Command="{Binding NavigateCommand}" CommandParameter="Network" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuSeguranca}" Icon="ShieldAlert24" Command="{Binding NavigateCommand}" CommandParameter="Security" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuBackup}" Icon="History24" Command="{Binding NavigateCommand}" CommandParameter="Backup" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuMonitor}" Icon="DataArea24" Command="{Binding NavigateCommand}" CommandParameter="Monitor" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuFerramentas}" Icon="DeveloperTools24" Command="{Binding NavigateCommand}" CommandParameter="Tools" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                        <ui:Button Content="{DynamicResource MenuPremium}" Icon="Premium24" Command="{Binding NavigateCommand}" CommandParameter="Premium" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Foreground="Gold" />
+                        <ui:Button Content="{DynamicResource MenuConfig}" Icon="SettingsDev24" Command="{Binding NavigateCommand}" CommandParameter="Config" Height="40" Margin="0,4,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Status Console / User info -->
+                <Border Grid.Row="2" Padding="15" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                    <StackPanel>
+                        <TextBlock Text="UAC STATUS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource SystemAccentColorBrush}" />
+                        <TextBlock Text="Administrador Elevado" FontSize="12" FontWeight="SemiBold" Foreground="LimeGreen" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Main Content Panel -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="60" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="30" />
+            </Grid.RowDefinitions>
+
+            <!-- Window Header (Custom styling/search area) -->
+            <Border Grid.Row="0" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="20,0,20,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding CurrentPage.PageTitle, FallbackValue='RotinaDISM Dashboard'}" 
+                               VerticalAlignment="Center" FontSize="20" FontWeight="SemiBold" />
+
+                    <!-- Quick Toolbar -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:Button Icon="WeatherSun24" Command="{Binding ChangeThemeCommand}" CommandParameter="Light" ToolTip="Tema Claro" Margin="4,0,4,0" />
+                        <ui:Button Icon="WeatherMoon24" Command="{Binding ChangeThemeCommand}" CommandParameter="Dark" ToolTip="Tema Escuro" Margin="4,0,4,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Active User View -->
+            <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" Margin="20" />
+
+            <!-- Window Status Bar -->
+            <Border Grid.Row="2" Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                <Grid Margin="15,0,15,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="RotinaDISM Team 2026" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

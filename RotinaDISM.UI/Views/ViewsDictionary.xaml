@@ -1,0 +1,733 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:vm="clr-namespace:RotinaDISM.Application.ViewModels;assembly=RotinaDISM.Application"
+                    xmlns:models="clr-namespace:RotinaDISM.Core.Models;assembly=RotinaDISM.Core">
+
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+    <!-- 1. DASHBOARD VIEW -->
+    <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+        <Grid>
+              <Grid.RowDefinitions>
+                 <RowDefinition Height="Auto" />
+                 <RowDefinition Height="*" />
+             </Grid.RowDefinitions>
+
+            <!-- Resource Gauges -->
+            <Grid Grid.Row="0" Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <ui:CardControl Grid.Column="0" Margin="0,0,10,0" Header="Uso de CPU">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding CpuPercent, StringFormat='{}{0}%'}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" />
+                        <ProgressBar Value="{Binding CpuPercent}" Height="10" Margin="0,10,0,0" Width="180" Maximum="100" />
+                    </StackPanel>
+                </ui:CardControl>
+
+                <ui:CardControl Grid.Column="1" Margin="10,0,10,0" Header="Uso de RAM">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding RamPercent, StringFormat='{}{0:0}%'}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" />
+                        <ProgressBar Value="{Binding RamPercent}" Height="10" Margin="0,10,0,0" Width="180" Maximum="100" />
+                    </StackPanel>
+                </ui:CardControl>
+
+                <ui:CardControl Grid.Column="2" Margin="10,0,0,0" Header="Espaço no Disco Principal">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding DiskPercent}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" />
+                        <ProgressBar Value="{Binding Info.Disks[0].UsedPercent, FallbackValue=40}" Height="10" Margin="0,10,0,0" Width="180" Maximum="100" />
+                    </StackPanel>
+                </ui:CardControl>
+            </Grid>
+
+            <!-- System Information Cards -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left Column: OS info -->
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                        <TextBlock Text="Informações do Sistema" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+                        
+                        <ui:CardControl Header="Nome do Computador" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.ComputerName}" FontWeight="SemiBold" />
+                        </ui:CardControl>
+                        
+                        <ui:CardControl Header="Edição do Windows" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.OsName}" FontWeight="SemiBold" />
+                        </ui:CardControl>
+
+                        <ui:CardControl Header="Versão e Build" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Info.OsVersion}" FontWeight="SemiBold" />
+                                <TextBlock Text=" (Build " Margin="4,0,0,0" />
+                                <TextBlock Text="{Binding Info.BuildNumber}" />
+                                <TextBlock Text=")" />
+                            </StackPanel>
+                        </ui:CardControl>
+
+                        <ui:CardControl Header="Temperatura da CPU" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.CpuTemperature}" FontWeight="SemiBold" />
+                        </ui:CardControl>
+                    </StackPanel>
+
+                    <!-- Right Column: Security Status -->
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <TextBlock Text="Status de Segurança e Boot" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                        <ui:CardControl Header="Microsoft Defender" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.DefenderStatus}" FontWeight="SemiBold" Foreground="LimeGreen" />
+                        </ui:CardControl>
+
+                        <ui:CardControl Header="Estado do TPM 2.0" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.TpmStatus}" FontWeight="SemiBold" />
+                        </ui:CardControl>
+
+                        <ui:CardControl Header="Secure Boot" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.SecureBootStatus}" FontWeight="SemiBold" />
+                        </ui:CardControl>
+
+                        <ui:CardControl Header="Windows Update" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Info.WindowsUpdateStatus}" FontWeight="SemiBold" />
+                        </ui:CardControl>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 2. CLEANER VIEW -->
+    <DataTemplate DataType="{x:Type vm:CleanerViewModel}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="350" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- File system cleaner checklist -->
+            <Border Grid.Column="0" Margin="0,0,15,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0" Padding="0,0,15,0">
+                <Grid>
+                     <Grid.RowDefinitions>
+                         <RowDefinition Height="*" />
+                         <RowDefinition Height="Auto" />
+                     </Grid.RowDefinitions>
+
+                    <ListBox Grid.Row="0" ItemsSource="{Binding Categories}" SelectionMode="None" BorderThickness="0" Background="Transparent">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type models:CleanerCategory}">
+                                <CheckBox IsChecked="{Binding IsSelected}" VerticalContentAlignment="Center" Margin="0,6,0,6">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" />
+                                        <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Grid.Row="1" Margin="0,15,0,0">
+                        <ui:Button Content="Escanear Sistema" Command="{Binding ScanCommand}" Margin="0,0,0,8" HorizontalAlignment="Stretch" Appearance="Primary" />
+                        <ui:Button Content="Iniciar Limpeza" Command="{Binding CleanCommand}" HorizontalAlignment="Stretch" Appearance="Secondary" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Logger Console -->
+            <Grid Grid.Column="1" Margin="15,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                
+                <TextBlock Text="Progresso da Limpeza" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+                
+                <TextBox Grid.Row="1" Text="{Binding ProgressLog, Mode=OneWay}" 
+                         FontFamily="Consolas" FontSize="12" IsReadOnly="True" AcceptsReturn="True" 
+                         VerticalScrollBarVisibility="Auto" Background="#111" Foreground="#0f0" Padding="10" />
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 3. DISM MANAGER VIEW -->
+    <DataTemplate DataType="{x:Type vm:DismViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Health checks -->
+            <ui:CardControl Grid.Row="0" Header="Verificação de Saúde (Cleanup-Image)" Margin="0,0,0,15">
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button Content="CheckHealth" Command="{Binding HealthCheckCommand}" CommandParameter="checkhealth" Margin="0,0,10,0" ToolTip="Verifica rápido se há corrupção marcada no registro." />
+                    <ui:Button Content="ScanHealth" Command="{Binding HealthCheckCommand}" CommandParameter="scanhealth" Margin="0,0,10,0" ToolTip="Verifica a integridade completa dos arquivos (demorado)." />
+                    <ui:Button Content="RestoreHealth" Command="{Binding HealthCheckCommand}" CommandParameter="restorehealth" Margin="0,0,10,0" ToolTip="Repara arquivos corrompidos buscando do Windows Update." Appearance="Primary" />
+                </StackPanel>
+            </ui:CardControl>
+
+            <!-- Component Store Cleanups -->
+            <ui:CardControl Grid.Row="1" Header="Armazenamento de Componentes (WinSxS)" Margin="0,0,0,15">
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button Content="Analisar Component Store" Command="{Binding StartCleanupCommand}" CommandParameter="analyze" Margin="0,0,10,0" />
+                    <ui:Button Content="Limpeza Básica (Cleanup)" Command="{Binding StartCleanupCommand}" CommandParameter="cleanup" Margin="0,0,10,0" />
+                    <ui:Button Content="Resetar Base (ResetBase)" Command="{Binding StartCleanupCommand}" CommandParameter="resetbase" Margin="0,0,10,0" ToolTip="Remove versões antigas dos componentes instalados (não reversível)." Appearance="Secondary" />
+                </StackPanel>
+            </ui:CardControl>
+
+            <!-- Console Output Log -->
+            <Grid Grid.Row="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Text="Saída do DISM.exe" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5" />
+                <TextBox Grid.Row="1" Text="{Binding ConsoleOutput, Mode=OneWay}" 
+                         FontFamily="Consolas" FontSize="11" IsReadOnly="True" AcceptsReturn="True" 
+                         VerticalScrollBarVisibility="Auto" Background="#1c1c1c" Foreground="#fff" Padding="10" />
+
+                <!-- Progress indicator -->
+                <StackPanel Grid.Row="2" Margin="0,10,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ProgressPercent, StringFormat='{}{0:0}% Concluído'}" FontSize="12" Margin="0,0,0,5" HorizontalAlignment="Right" />
+                    <ProgressBar Value="{Binding ProgressPercent}" Height="12" Maximum="100" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 4. DRIVER MANAGER VIEW -->
+    <DataTemplate DataType="{x:Type vm:DriversViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Controls -->
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding LogText}" VerticalAlignment="Center" FontSize="13" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <ui:Button Content="Listar Drivers" Command="{Binding LoadDriversCommand}" Margin="0,0,10,0" />
+                        <ui:Button Content="Exportar / Backup" Command="{Binding BackupDriversCommand}" Margin="0,0,10,0" Appearance="Primary" />
+                        <ui:Button Content="Restaurar da Pasta" Command="{Binding RestoreDriversCommand}" Appearance="Secondary" />
+                    </StackPanel>
+                </Grid>
+            </ui:CardControl>
+
+            <!-- Drivers Grid -->
+            <DataGrid Grid.Row="1" ItemsSource="{Binding Drivers}" AutoGenerateColumns="False" IsReadOnly="True" 
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="Transparent" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Nome Publicado" Binding="{Binding PublishedName}" Width="120" />
+                    <DataGridTextColumn Header="Classe" Binding="{Binding ClassName}" Width="100" />
+                    <DataGridTextColumn Header="Provedor" Binding="{Binding ProviderName}" Width="180" />
+                    <DataGridTextColumn Header="Data do Driver" Binding="{Binding DriverDate}" Width="110" />
+                    <DataGridTextColumn Header="Versão" Binding="{Binding DriverVersion}" Width="150" />
+                    <DataGridTextColumn Header="Arquivo INF" Binding="{Binding OriginalName}" Width="150" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 5. SERVICES VIEW -->
+    <DataTemplate DataType="{x:Type vm:ServicesViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Filter header -->
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Content="Ocultar Serviços do Sistema Windows (Microsoft)" IsChecked="{Binding ShowMicrosoftOnly}" VerticalAlignment="Center" />
+                    <ui:Button Grid.Column="1" Content="Recarregar" Command="{Binding LoadServicesCommand}" />
+                </Grid>
+            </ui:CardControl>
+
+            <!-- Services Grid -->
+            <DataGrid Grid.Row="1" ItemsSource="{Binding Services}" AutoGenerateColumns="False" IsReadOnly="True" 
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="Transparent" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Nome Interno" Binding="{Binding Name}" Width="120" />
+                    <DataGridTextColumn Header="Nome de Exibição" Binding="{Binding DisplayName}" Width="320" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" />
+                    <DataGridTextColumn Header="Inicialização" Binding="{Binding StartType}" Width="120" />
+                    <DataGridTemplateColumn Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate DataType="{x:Type models:ServiceInfo}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="Iniciar" Margin="0,0,5,0" Command="{Binding DataContext.StartServiceCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                    <ui:Button Content="Parar" Command="{Binding DataContext.StopServiceCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 6. STARTUP VIEW -->
+    <DataTemplate DataType="{x:Type vm:StartupViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Reload control -->
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Gerencie programas que iniciam junto com o Windows, tarefas agendadas e atalhos." VerticalAlignment="Center" />
+                    <ui:Button Grid.Column="1" Content="Atualizar" Command="{Binding LoadStartupCommand}" />
+                </Grid>
+            </ui:CardControl>
+
+            <!-- Startups list -->
+            <DataGrid Grid.Row="1" ItemsSource="{Binding StartupItems}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="Transparent" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="150" />
+                    <DataGridTextColumn Header="Comando / Caminho" Binding="{Binding Command}" Width="350" />
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="100" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding IsEnabled, ConverterParameter=Enabled, Converter={StaticResource BoolToVis}}" Width="80" />
+                    <DataGridTemplateColumn Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate DataType="{x:Type models:StartupItem}">
+                                <ui:Button Content="Habilitar/Desabilitar" Command="{Binding DataContext.ToggleStartupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 7. WINDOWS UPDATE VIEW -->
+    <DataTemplate DataType="{x:Type vm:UpdatesViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding LogText}" VerticalAlignment="Center" FontSize="13" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <ui:Button Content="Procurar Updates" Command="{Binding SearchUpdatesCommand}" Margin="0,0,10,0" Appearance="Primary" />
+                        <ui:Button Content="Instalar Tudo" Command="{Binding InstallUpdatesCommand}" Appearance="Secondary" />
+                    </StackPanel>
+                </Grid>
+            </ui:CardControl>
+
+            <DataGrid Grid.Row="1" ItemsSource="{Binding Updates}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="Transparent" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Artigo KB" Binding="{Binding KBArticleId}" Width="100" />
+                    <DataGridTextColumn Header="Título da Atualização" Binding="{Binding Title}" Width="600" />
+                    <DataGridTextColumn Header="Link de Suporte" Binding="{Binding SupportUrl}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 8. TWEAKS VIEW -->
+    <DataTemplate DataType="{x:Type vm:TweaksViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <TextBlock Text="Habilite ou desabilite recursos integrados do Windows para aumentar sua privacidade e otimizar velocidade." VerticalAlignment="Center" />
+            </ui:CardControl>
+
+            <ListBox Grid.Row="1" ItemsSource="{Binding Tweaks}" SelectionMode="None" BorderThickness="0" Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type models:TweakItem}">
+                        <ui:CardControl Margin="0,4,0,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" />
+                                    <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                        <TextBlock Text="Categoria: " FontSize="10" />
+                                        <TextBlock Text="{Binding Category}" FontSize="10" FontWeight="SemiBold" Margin="0,0,15,0" />
+                                        <TextBlock Text="Risco: " FontSize="10" />
+                                        <TextBlock Text="{Binding Risk}" FontSize="10" FontWeight="SemiBold" Foreground="Lime" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <CheckBox Grid.Column="1" IsChecked="{Binding IsEnabled}" Content="Aplicado" VerticalAlignment="Center" Margin="0,0,20,0" IsEnabled="False" />
+                                <ui:Button Grid.Column="2" Content="Alternar Estado" Command="{Binding DataContext.ToggleTweakCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ui:CardControl>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 9. NETWORK VIEW -->
+    <DataTemplate DataType="{x:Type vm:NetworkViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Network input block -->
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <TextBlock Text="Endereço IP / Host:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ui:TextBox Grid.Column="1" Text="{Binding HostAddress, UpdateSourceTrigger=PropertyChanged}" Width="250" HorizontalAlignment="Left" />
+                    
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <ui:Button Content="Ping" Command="{Binding PingCommand}" Margin="0,0,10,0" />
+                        <ui:Button Content="Traceroute" Command="{Binding TracerouteCommand}" Margin="0,0,10,0" />
+                        <ui:Button Content="Flush DNS" Command="{Binding DnsFlushCommand}" Margin="0,0,10,0" />
+                        <ui:Button Content="Resetar Rede" Command="{Binding ResetWinsockCommand}" Margin="0,0,10,0" />
+                        <ui:Button Content="Medir Download" Command="{Binding SpeedTestCommand}" Appearance="Primary" />
+                    </StackPanel>
+                </Grid>
+            </ui:CardControl>
+
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Console -->
+                <TextBox Grid.Column="0" Text="{Binding NetLogText, Mode=OneWay}" 
+                         FontFamily="Consolas" FontSize="11" IsReadOnly="True" AcceptsReturn="True" 
+                         VerticalScrollBarVisibility="Auto" Background="#111" Foreground="#0f0" Padding="10" Margin="0,0,10,0" />
+
+                <!-- Speed result card -->
+                <ui:CardControl Grid.Column="1" Margin="10,0,0,0" Header="Velocidade da Internet">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding SpeedResult, StringFormat='{}{0:0.0}'}" FontSize="48" FontWeight="Bold" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Mbps" FontSize="16" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </ui:CardControl>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 10. SECURITY VIEW -->
+    <DataTemplate DataType="{x:Type vm:SecurityViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Toggles -->
+            <Grid Grid.Row="0" Margin="0,0,0,15">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <ui:CardControl Grid.Column="0" Margin="0,0,10,0" Header="Microsoft Defender Antivírus">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Proteção em Tempo Real:" VerticalAlignment="Center" Margin="0,0,15,0" />
+                        <CheckBox IsChecked="{Binding DefenderState}" Command="{Binding ToggleDefenderCommand}" IsEnabled="False" />
+                        <ui:Button Content="Alternar Estado" Command="{Binding ToggleDefenderCommand}" Margin="15,0,0,0" />
+                    </StackPanel>
+                </ui:CardControl>
+
+                <ui:CardControl Grid.Column="1" Margin="10,0,0,0" Header="Windows Defender Firewall">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Status do Firewall Ativo:" VerticalAlignment="Center" Margin="0,0,15,0" />
+                        <CheckBox IsChecked="{Binding FirewallState}" Command="{Binding ToggleFirewallCommand}" IsEnabled="False" />
+                        <ui:Button Content="Alternar Estado" Command="{Binding ToggleFirewallCommand}" Margin="15,0,0,0" />
+                    </StackPanel>
+                </ui:CardControl>
+            </Grid>
+
+            <!-- Details -->
+            <StackPanel Grid.Row="1">
+                <TextBlock Text="Segurança Avançada e Criptografia" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+                
+                <ui:CardControl Header="Status de Criptografia BitLocker" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding BitLockerStatus}" FontWeight="SemiBold" />
+                </ui:CardControl>
+
+                <ui:CardControl Header="Chip TPM (Trusted Platform Module)">
+                    <TextBlock Text="{Binding TpmStatus}" FontWeight="SemiBold" />
+                </ui:CardControl>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 11. BACKUP VIEW -->
+    <DataTemplate DataType="{x:Type vm:BackupViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Restore Point -->
+            <ui:CardControl Grid.Row="0" Header="Pontos de Restauração do Windows (System Restore)" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Descrição do Ponto:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ui:TextBox Grid.Column="1" Text="{Binding RestorePointName}" Margin="0,0,10,0" />
+                    <ui:Button Grid.Column="2" Content="Criar Ponto de Restauração" Command="{Binding CreateRestorePointCommand}" Appearance="Primary" />
+                </Grid>
+            </ui:CardControl>
+
+            <!-- Registry Backup -->
+            <ui:CardControl Grid.Row="1" Header="Backup do Registro do Windows" Margin="0,0,0,15">
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button Content="Exportar Chaves de Usuário (.reg)" Command="{Binding BackupRegistryCommand}" Margin="0,0,10,0" />
+                    <TextBlock Text="Salva configurações personalizadas do RotinaDISM para backup." VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </ui:CardControl>
+
+            <!-- State output -->
+            <ui:CardControl Grid.Row="2" Header="Logs e Status de Proteção">
+                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource SystemAccentColorBrush}" FontSize="13" TextWrapping="Wrap" />
+            </ui:CardControl>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 12. MONITOR VIEW -->
+    <DataTemplate DataType="{x:Type vm:MonitorViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Header command bar -->
+            <ui:CardControl Grid.Row="0" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Gerenciador de Tarefas Integrado. Ordene por CPU ou Memória." VerticalAlignment="Center" />
+                    <ui:Button Grid.Column="1" Content="Finalizar Processo" Command="{Binding EndProcessCommand}" Appearance="Secondary" />
+                </Grid>
+            </ui:CardControl>
+
+            <!-- Process Grid -->
+            <DataGrid Grid.Row="1" ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="Transparent" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="PID" Binding="{Binding Id}" Width="80" />
+                    <DataGridTextColumn Header="Nome do Processo" Binding="{Binding Name}" Width="250" />
+                    <DataGridTextColumn Header="Uso de CPU" Binding="{Binding CpuPercent, StringFormat='{}{0}%'}" Width="120" />
+                    <DataGridTextColumn Header="Memória Privada" Binding="{Binding RamMb, StringFormat='{}{0:0.##} MB'}" Width="150" />
+                    <DataGridTextColumn Header="I/O de Disco (Leitura/Escrita)" Binding="{Binding DiskActivity}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 13. TOOLS VIEW -->
+    <DataTemplate DataType="{x:Type vm:ToolsViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Command buttons -->
+            <ui:CardControl Grid.Row="0" Header="Diagnósticos Rápidos" Margin="0,0,0,15">
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button Content="SFC Scannow" Command="{Binding RunSfcCommand}" Margin="0,0,10,0" ToolTip="Verifica integridade de arquivos do sistema do Windows." />
+                    <ui:Button Content="CHKDSK C:" Command="{Binding RunChkdskCommand}" ToolTip="Verifica se há erros no sistema de arquivos do disco principal." />
+                </StackPanel>
+            </ui:CardControl>
+
+            <!-- Terminal output & prompt input -->
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBox Grid.Row="0" Text="{Binding TerminalOutput, Mode=OneWay}" 
+                         FontFamily="Consolas" FontSize="11" IsReadOnly="True" AcceptsReturn="True" 
+                         VerticalScrollBarVisibility="Auto" Background="#1e1e1e" Foreground="#00ff00" Padding="10" Margin="0,0,0,10" />
+
+                <!-- Input prompt -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="100" />
+                    </Grid.ColumnDefinitions>
+                    <ui:TextBox Grid.Column="0" Text="{Binding TerminalInput, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Digite um comando do PowerShell e pressione Enter..." Margin="0,0,10,0" />
+                    <ui:Button Grid.Column="1" Content="Enviar" Command="{Binding SendCommand}" Appearance="Primary" HorizontalAlignment="Stretch" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 14. CONFIG VIEW -->
+    <DataTemplate DataType="{x:Type vm:ConfigViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Language and Theme settings -->
+            <ui:CardControl Grid.Row="0" Header="Preferências de Idioma e Aparência" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <TextBlock Text="Idioma:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox Grid.Column="1" SelectedValue="{Binding SelectedLanguage}" SelectedValuePath="Tag" Width="150" Margin="0,0,30,0">
+                        <ComboBoxItem Content="Português" Tag="pt" />
+                        <ComboBoxItem Content="English" Tag="en" />
+                        <ComboBoxItem Content="Español" Tag="es" />
+                    </ComboBox>
+
+                    <TextBlock Grid.Column="2" Text="Tema Visual:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox Grid.Column="3" SelectedValue="{Binding SelectedTheme}" SelectedValuePath="Content" Width="150">
+                        <ComboBoxItem Content="Auto" />
+                        <ComboBoxItem Content="Dark" />
+                        <ComboBoxItem Content="Light" />
+                    </ComboBox>
+                </Grid>
+            </ui:CardControl>
+
+            <!-- Schedules list -->
+            <ui:CardControl Grid.Row="1" Header="Agendador de Manutenções Automáticas" Margin="0,0,0,15">
+                <TextBlock Text="Agende limpezas e backups automáticos. As manutenções serão agendadas no Agendador de Tarefas do Windows." VerticalAlignment="Center" />
+            </ui:CardControl>
+
+            <DataGrid Grid.Row="2" ItemsSource="{Binding Schedules}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="Transparent" BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Tarefa" Binding="{Binding TaskType}" Width="150" />
+                    <DataGridTextColumn Header="Frequência" Binding="{Binding Frequency}" Width="150" />
+                    <DataGridTextColumn Header="Horário" Binding="{Binding Hour, StringFormat='{}{0:00}:00'}" Width="120" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding IsEnabled, ConverterParameter=Ativo, Converter={StaticResource BoolToVis}}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DataTemplate>
+
+    <!-- 15. PREMIUM FEATURES VIEW -->
+    <DataTemplate DataType="{x:Type vm:PremiumViewModel}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="400" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left column: Benchmark module -->
+            <Border Grid.Column="0" Margin="0,0,15,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0" Padding="0,0,15,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="Benchmark de Hardware" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
+                        <ui:Button Content="Benchmark CPU" Command="{Binding RunCpuBenchCommand}" Margin="0,0,10,0" />
+                        <ui:Button Content="Benchmark RAM" Command="{Binding RunRamBenchCommand}" />
+                    </StackPanel>
+
+                    <TextBox Grid.Row="2" Text="{Binding BenchmarkOutput, Mode=OneWay}" 
+                             FontFamily="Consolas" FontSize="11" IsReadOnly="True" AcceptsReturn="True" 
+                             VerticalScrollBarVisibility="Auto" Background="#111" Foreground="#fff" Padding="10" />
+                </Grid>
+            </Border>
+
+            <!-- Right column: Local AI assistant chat -->
+            <Grid Grid.Column="1" Margin="15,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="IA Assistente de Diagnósticos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <ui:Button Grid.Column="1" Content="Executar Diagnóstico Geral" Command="{Binding RunAiDiagnosticsCommand}" Appearance="Primary" />
+                </Grid>
+
+                <TextBox Grid.Row="1" Text="{Binding AiResponse, Mode=OneWay}" 
+                         FontFamily="Segoe UI" FontSize="13" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" Background="#1e1e24" Foreground="#e5e7eb" Padding="15" Margin="0,0,0,10" />
+
+                <!-- Prompt box -->
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="100" />
+                    </Grid.ColumnDefinitions>
+                    <ui:TextBox Grid.Column="0" Text="{Binding UserQuery, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Pergunte algo sobre logs de erro ou otimização do sistema..." Margin="0,0,10,0" />
+                    <ui:Button Grid.Column="1" Content="Perguntar" Command="{Binding AskAiCommand}" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </DataTemplate>
+
+</ResourceDictionary>

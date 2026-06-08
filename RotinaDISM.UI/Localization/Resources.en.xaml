@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:system="clr-namespace:System;assembly=mscorlib">
+    <system:String x:Key="MenuDashboard">Dashboard</system:String>
+    <system:String x:Key="MenuLimpeza">Advanced Cleaning</system:String>
+    <system:String x:Key="MenuDISM">DISM Manager</system:String>
+    <system:String x:Key="MenuDrivers">Driver Manager</system:String>
+    <system:String x:Key="MenuServicos">Services</system:String>
+    <system:String x:Key="MenuInicializacao">Startup</system:String>
+    <system:String x:Key="MenuUpdates">Updates</system:String>
+    <system:String x:Key="MenuTweaks">Tweaks</system:String>
+    <system:String x:Key="MenuRede">Network Manager</system:String>
+    <system:String x:Key="MenuSeguranca">Security</system:String>
+    <system:String x:Key="MenuBackup">Backup &amp; Restore</system:String>
+    <system:String x:Key="MenuMonitor">System Monitor</system:String>
+    <system:String x:Key="MenuFerramentas">Pro Tools</system:String>
+    <system:String x:Key="MenuPremium">Premium Features</system:String>
+    <system:String x:Key="MenuConfig">Settings</system:String>
+    <system:String x:Key="BtnExecutar">Run</system:String>
+    <system:String x:Key="BtnCancelar">Cancel</system:String>
+    <system:String x:Key="StatusPronto">Ready</system:String>
+</ResourceDictionary>
