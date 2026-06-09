@@ -119,7 +119,7 @@
                          <RowDefinition Height="Auto" />
                      </Grid.RowDefinitions>
 
-                    <ListBox Grid.Row="0" ItemsSource="{Binding Categories}" SelectionMode="None" BorderThickness="0" Background="Transparent">
+                    <ListBox Grid.Row="0" ItemsSource="{Binding Categories}" BorderThickness="0" Background="Transparent">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type models:CleanerCategory}">
                                 <CheckBox IsChecked="{Binding IsSelected}" VerticalContentAlignment="Center" Margin="0,6,0,6">
@@ -161,6 +161,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -182,8 +183,29 @@
                 </StackPanel>
             </ui:CardControl>
 
+            <!-- Windows Backup (WIM) -->
+            <ui:CardControl Grid.Row="2" Header="Backup do Windows Atual (WIM)" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <TextBlock Grid.Column="0" Text="Nome da Imagem:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ui:TextBox Grid.Column="1" Text="{Binding ImageName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Windows Backup" Margin="0,0,20,0" />
+                    
+                    <TextBlock Grid.Column="2" Text="Destino WIM:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding TargetWimPath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="{Binding TargetWimPath}" Margin="0,0,20,0" />
+                    
+                    <ui:Button Grid.Column="4" Content="Criar Backup do Sistema (WIM)" Command="{Binding CaptureCurrentSystemCommand}" Appearance="Primary" />
+                </Grid>
+            </ui:CardControl>
+
             <!-- Console Output Log -->
-            <Grid Grid.Row="2">
+            <Grid Grid.Row="3">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -371,7 +393,7 @@
                 <TextBlock Text="Habilite ou desabilite recursos integrados do Windows para aumentar sua privacidade e otimizar velocidade." VerticalAlignment="Center" />
             </ui:CardControl>
 
-            <ListBox Grid.Row="1" ItemsSource="{Binding Tweaks}" SelectionMode="None" BorderThickness="0" Background="Transparent">
+            <ListBox Grid.Row="1" ItemsSource="{Binding Tweaks}" BorderThickness="0" Background="Transparent">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type models:TweakItem}">
                         <ui:CardControl Margin="0,4,0,4">

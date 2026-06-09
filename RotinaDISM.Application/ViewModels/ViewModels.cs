@@ -19,6 +19,7 @@ namespace RotinaDISM.Application.ViewModels
     {
         public abstract string PageTitle { get; }
         public virtual Task InitializeAsync() => Task.CompletedTask;
+        public virtual void OnNavigatedFrom() { }
     }
 
     public partial class MainViewModel : ObservableObject
@@ -74,6 +75,7 @@ namespace RotinaDISM.Application.ViewModels
             Type? vmType = Type.GetType($"RotinaDISM.Application.ViewModels.{pageName}ViewModel");
             if (vmType != null && _serviceProvider.GetService(vmType) is PageViewModel vm)
             {
+                CurrentPage?.OnNavigatedFrom();
                 CurrentPage = vm;
                 _ = vm.InitializeAsync();
                 LogInfo($"Navegou para {vm.PageTitle}");
@@ -93,7 +95,7 @@ namespace RotinaDISM.Application.ViewModels
     public partial class DashboardViewModel : PageViewModel
     {
         private readonly ISystemInfoService _systemInfoService;
-        private readonly CancellationTokenSource _cts = new();
+        private CancellationTokenSource? _cts;
 
         public override string PageTitle => "Dashboard";
 
@@ -124,17 +126,20 @@ namespace RotinaDISM.Application.ViewModels
                 DiskPercent = $"{Info.Disks[0].UsedPercent:0}%";
             }
 
+            try { _cts?.Cancel(); } catch { }
+            _cts = new CancellationTokenSource();
+
             // Start resource monitoring background loop
-            _ = StartMonitoringLoopAsync();
+            _ = StartMonitoringLoopAsync(_cts.Token);
         }
 
-        private async Task StartMonitoringLoopAsync()
+        private async Task StartMonitoringLoopAsync(CancellationToken token)
         {
-            while (!_cts.IsCancellationRequested)
+            while (!token.IsCancellationRequested)
             {
                 try
                 {
-                    await Task.Delay(2000, _cts.Token);
+                    await Task.Delay(2000, token);
                     CpuPercent = await _systemInfoService.GetCpuUsageAsync();
                     var ram = await _systemInfoService.GetRamUsageAsync();
                     Info.RamUsedGb = ram.usedGb;
@@ -151,6 +156,12 @@ namespace RotinaDISM.Application.ViewModels
                 }
                 catch { break; }
             }
+        }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
         }
     }
 
@@ -253,14 +264,28 @@ namespace RotinaDISM.Application.ViewModels
         [ObservableProperty]
         private bool _isBusy;
 
+        [ObservableProperty]
+        private string _imageName = "Windows Backup";
+
+        [ObservableProperty]
+        private string _targetWimPath = string.Empty;
+
         public ICommand HealthCheckCommand { get; }
         public ICommand StartCleanupCommand { get; }
+        public ICommand CaptureCurrentSystemCommand { get; }
 
         public DismViewModel(IDismService dismService)
         {
             _dismService = dismService;
             HealthCheckCommand = new AsyncRelayCommand<string>(HealthCheckAsync);
             StartCleanupCommand = new AsyncRelayCommand<string>(StartCleanupAsync);
+            CaptureCurrentSystemCommand = new AsyncRelayCommand(CaptureCurrentSystemAsync);
+        }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
         }
 
         private async Task HealthCheckAsync(string? mode)
@@ -308,6 +333,56 @@ namespace RotinaDISM.Application.ViewModels
             catch (Exception ex)
             {
                 ConsoleOutput += $"\nErro: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task CaptureCurrentSystemAsync()
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Imagem WIM (*.wim)|*.wim",
+                FileName = "backup.wim",
+                Title = "Selecione onde salvar o backup da instalação atual do Windows"
+            };
+
+            bool? result = dialog.ShowDialog();
+            if (result != true || string.IsNullOrEmpty(dialog.FileName))
+            {
+                return;
+            }
+
+            TargetWimPath = dialog.FileName;
+            IsBusy = true;
+            ConsoleOutput = $"Iniciando captura da instalação do Windows atual (C:\\) para: {TargetWimPath}...\n";
+            _cts = new CancellationTokenSource();
+
+            try
+            {
+                var output = await _dismService.CaptureImageAsync(
+                    TargetWimPath,
+                    "C:\\",
+                    ImageName,
+                    "Backup criado por RotinaDISM",
+                    (line, progress) =>
+                    {
+                        ConsoleOutput += line + "\n";
+                        ProgressPercent = progress;
+                    },
+                    _cts.Token
+                );
+                ConsoleOutput += "\nImagem capturada com sucesso.";
+            }
+            catch (OperationCanceledException)
+            {
+                ConsoleOutput += "\nOperação cancelada pelo usuário.";
+            }
+            catch (Exception ex)
+            {
+                ConsoleOutput += $"\nErro ao capturar imagem: {ex.Message}";
             }
             finally
             {
@@ -422,6 +497,12 @@ namespace RotinaDISM.Application.ViewModels
             {
                 IsBusy = false;
             }
+        }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
         }
     }
 
@@ -624,6 +705,12 @@ namespace RotinaDISM.Application.ViewModels
                 IsBusy = false;
             }
         }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
+        }
     }
 
     // 8. TWEAKS VIEW MODEL
@@ -793,6 +880,12 @@ namespace RotinaDISM.Application.ViewModels
             {
                 IsBusy = false;
             }
+        }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
         }
     }
 
@@ -984,6 +1077,12 @@ namespace RotinaDISM.Application.ViewModels
                 await RefreshProcessesAsync();
             }
             IsBusy = false;
+        }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
         }
     }
 
@@ -1238,6 +1337,12 @@ namespace RotinaDISM.Application.ViewModels
             BenchmarkOutput += "\n[Salvar Perfil] Perfil de otimização personalizado salvo com sucesso!";
             await Task.Delay(500);
             IsBusy = false;
+        }
+
+        public override void OnNavigatedFrom()
+        {
+            try { _cts?.Cancel(); } catch { }
+            base.OnNavigatedFrom();
         }
     }
 }
