@@ -54,10 +54,10 @@ namespace RotinaDISM.Infrastructure.Services
             return await CommandRunner.RunCommandAsync("dism.exe", arguments, onProgress);
         }
 
-        public async Task<string> CaptureImageAsync(string wimPath, string captureDir, string imageName, string description, Action<string> onProgress)
+        public async Task<string> CaptureImageAsync(string wimPath, string captureDir, string imageName, string description, Action<string, double> onProgress, CancellationToken cancellationToken)
         {
             string arguments = $"/Capture-Image /ImageFile:\"{wimPath}\" /CaptureDir:\"{captureDir}\" /Name:\"{imageName}\" /Description:\"{description}\"";
-            return await CommandRunner.RunCommandAsync("dism.exe", arguments, onProgress);
+            return await RunDismCommandAsync(arguments, onProgress, cancellationToken);
         }
 
         public async Task<string> ApplyImageAsync(string wimPath, int imageIndex, string targetDir, Action<string> onProgress)

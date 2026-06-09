@@ -40,7 +40,7 @@ namespace RotinaDISM.Core.Services
         Task<string> CleanComponentStoreAsync(string mode, Action<string, double> onProgress, CancellationToken cancellationToken); // Analyze, Cleanup, ResetBase
         Task<string> MountWimAsync(string wimPath, int imageIndex, string mountDir, Action<string> onProgress);
         Task<string> UnmountWimAsync(string mountDir, bool commitChanges, Action<string> onProgress);
-        Task<string> CaptureImageAsync(string wimPath, string captureDir, string imageName, string description, Action<string> onProgress);
+        Task<string> CaptureImageAsync(string wimPath, string captureDir, string imageName, string description, Action<string, double> onProgress, CancellationToken cancellationToken);
         Task<string> ApplyImageAsync(string wimPath, int imageIndex, string targetDir, Action<string> onProgress);
         Task<string> ExportImageAsync(string srcWim, int index, string destWim, Action<string> onProgress);
         Task<string> SplitImageAsync(string srcWim, string destSwm, long sizeMb, Action<string> onProgress);
