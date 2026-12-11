@@ -4,6 +4,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:vm="clr-namespace:RotinaDISM.Application.ViewModels;assembly=RotinaDISM.Application"
         Title="RotinaDISM" Height="780" Width="1200"
+        Icon="icon.ico"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource ApplicationBackgroundBrush}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}">
