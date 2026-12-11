@@ -22,6 +22,7 @@ namespace RotinaDISM.Core.Services
     public interface ISystemInfoService
     {
         Task<SystemInfo> GetSystemInfoAsync();
+        Task<SystemInfo> GetFastSystemInfoAsync();
         Task<double> GetCpuUsageAsync();
         Task<(double totalGb, double usedGb)> GetRamUsageAsync();
         Task<List<DiskInfo>> GetDiskUsageAsync();

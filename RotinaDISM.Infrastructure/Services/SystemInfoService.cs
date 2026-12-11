@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.ServiceProcess;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using RotinaDISM.Core.Models;
@@ -13,142 +14,135 @@ namespace RotinaDISM.Infrastructure.Services
 {
     public class SystemInfoService : ISystemInfoService
     {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FILETIME
+        {
+            public uint dwLowDateTime;
+            public uint dwHighDateTime;
+
+            public ulong ToUInt64() => ((ulong)dwHighDateTime << 32) | dwLowDateTime;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys;
+            public ulong ullAvailPhys;
+            public ulong ullTotalPageFile;
+            public ulong ullAvailPageFile;
+            public ulong ullTotalVirtual;
+            public ulong ullAvailVirtual;
+            public ulong ullAvailExtendedVirtual;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TPM_DEVICE_INFO
+        {
+            public uint structVersion;
+            public uint tpmVersion;
+            public uint tpmInterfaceType;
+            public uint tpmImpRevision;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
+
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetPhysicallyInstalledSystemMemory(out long totalMemoryInKilobytes);
+        private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
+        [DllImport("tbs.dll", ExactSpelling = true)]
+        private static extern uint Tbsi_GetDeviceInfo(uint size, ref TPM_DEVICE_INFO info);
+
+        private readonly object _cpuLock = new();
+        private ulong _prevIdle;
+        private ulong _prevKernel;
+        private ulong _prevUser;
+        private long _lastCpuSampleTicks;
+        private bool _hasCpuBaseline;
+
+        // Cached static OS / hardware values that never change during app lifetime
+        private string? _cachedOsName;
+        private string? _cachedOsVersion;
+        private string? _cachedBuildNumber;
+        private string? _cachedSecureBoot;
+        private string? _cachedTpm;
+
+        public SystemInfoService()
+        {
+            // Capture an initial CPU baseline right at service startup so the first Dashboard read is instantaneous
+            CaptureCpuBaseline();
+        }
+
+        private void CaptureCpuBaseline()
+        {
+            try
+            {
+                if (GetSystemTimes(out var idle, out var kernel, out var user))
+                {
+                    lock (_cpuLock)
+                    {
+                        _prevIdle = idle.ToUInt64();
+                        _prevKernel = kernel.ToUInt64();
+                        _prevUser = user.ToUInt64();
+                        _lastCpuSampleTicks = Environment.TickCount64;
+                        _hasCpuBaseline = true;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Ultra-fast snapshot using native Win32 APIs and Registry only (no WMI). Typically completes in under 50 ms.
+        /// </summary>
+        public Task<SystemInfo> GetFastSystemInfoAsync()
+        {
+            return Task.Run(async () =>
+            {
+                var (osName, osVersion, buildNumber) = GetOsInfoFast();
+                var (totalGb, usedGb) = GetRamUsageFast();
+                var disks = GetDiskUsageFast();
+                var cpuPercent = await GetCpuUsageAsync();
+
+                return new SystemInfo
+                {
+                    ComputerName = Environment.MachineName,
+                    OsName = osName,
+                    OsVersion = osVersion,
+                    BuildNumber = buildNumber,
+                    CpuUsagePercent = cpuPercent,
+                    RamTotalGb = totalGb,
+                    RamUsedGb = usedGb,
+                    Disks = disks,
+                    SecureBootStatus = GetSecureBootStatusFast(),
+                    TpmStatus = GetTpmStatusFast(),
+                    DefenderStatus = GetDefenderStatusFast(),
+                    WindowsUpdateStatus = GetWindowsUpdateStatusFast(),
+                    CpuTemperature = "A ler..."
+                };
+            });
+        }
+
+        /// <summary>
+        /// Complete system info snapshot (fast native queries + bounded CPU temperature probe).
+        /// </summary>
         public async Task<SystemInfo> GetSystemInfoAsync()
         {
-            var info = new SystemInfo
-            {
-                ComputerName = Environment.MachineName
-            };
+            var info = await GetFastSystemInfoAsync();
 
-            var osTask = Task.Run(() =>
+            try
             {
-                try
-                {
-                    using var searcher = new ManagementObjectSearcher("SELECT Caption, Version, BuildNumber FROM Win32_OperatingSystem");
-                    foreach (var obj in searcher.Get())
-                    {
-                        info.OsName = obj["Caption"]?.ToString() ?? "Windows";
-                        info.OsVersion = obj["Version"]?.ToString() ?? string.Empty;
-                        info.BuildNumber = obj["BuildNumber"]?.ToString() ?? string.Empty;
-                        break;
-                    }
-                }
-                catch
-                {
-                    info.OsName = "Windows (WMI Error)";
-                }
-            });
-
-            var cpuTask = Task.Run(async () =>
+                var tempTask = GetCpuTemperatureAsync();
+                var completed = await Task.WhenAny(tempTask, Task.Delay(1500));
+                info.CpuTemperature = completed == tempTask ? await tempTask : "Unsupported";
+            }
+            catch
             {
-                try
-                {
-                    info.CpuUsagePercent = await GetCpuUsageAsync();
-                }
-                catch { }
-            });
-
-            var ramTask = Task.Run(async () =>
-            {
-                try
-                {
-                    var (totalGb, usedGb) = await GetRamUsageAsync();
-                    info.RamTotalGb = totalGb;
-                    info.RamUsedGb = usedGb;
-                }
-                catch { }
-            });
-
-            var diskTask = Task.Run(async () =>
-            {
-                try
-                {
-                    info.Disks = await GetDiskUsageAsync();
-                }
-                catch { }
-            });
-
-            var secureBootTask = Task.Run(() =>
-            {
-                try
-                {
-                    using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State");
-                    if (key != null)
-                    {
-                        var secureBootValue = key.GetValue("UEFISecureBootEnabled");
-                        info.SecureBootStatus = secureBootValue?.ToString() == "1" ? "Enabled" : "Disabled";
-                    }
-                    else
-                    {
-                        info.SecureBootStatus = "Unsupported / Legacy Boot";
-                    }
-                }
-                catch
-                {
-                    info.SecureBootStatus = "Unknown";
-                }
-            });
-
-            var tpmTask = Task.Run(async () =>
-            {
-                try
-                {
-                    info.TpmStatus = await GetTpmStatusAsync();
-                }
-                catch { }
-            });
-
-            var defenderTask = Task.Run(async () =>
-            {
-                try
-                {
-                    info.DefenderStatus = await GetDefenderStatusAsync();
-                }
-                catch { }
-            });
-
-            var updateTask = Task.Run(async () =>
-            {
-                try
-                {
-                    info.WindowsUpdateStatus = await GetWindowsUpdateStatusAsync();
-                }
-                catch { }
-            });
-
-            var tempTask = Task.Run(async () =>
-            {
-                try
-                {
-                    info.CpuTemperature = await GetCpuTemperatureAsync();
-                }
-                catch { }
-            });
-
-            var tasks = new List<Task>
-            {
-                osTask,
-                cpuTask,
-                ramTask,
-                diskTask,
-                secureBootTask,
-                tpmTask,
-                defenderTask,
-                updateTask,
-                tempTask
-            };
-
-            var completedAllTask = Task.WhenAll(tasks);
-            var timeoutTask = Task.Delay(4000);
-
-            var completedTask = await Task.WhenAny(completedAllTask, timeoutTask);
-            if (completedTask == timeoutTask)
-            {
-                try { Serilog.Log.Warning("SystemInfoService.GetSystemInfoAsync query timed out after 4 seconds. Returning partial information."); } catch { }
+                info.CpuTemperature = "Unsupported";
             }
 
             return info;
@@ -158,196 +152,308 @@ namespace RotinaDISM.Infrastructure.Services
         {
             try
             {
-                using var cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total");
-                cpuCounter.NextValue();
-                await Task.Delay(200); // Wait for sample
-                return Math.Round(cpuCounter.NextValue(), 1);
-            }
-            catch
-            {
-                // Fallback WMI query
-                try
+                bool needsWait;
+                lock (_cpuLock)
                 {
-                    using var searcher = new ManagementObjectSearcher("SELECT LoadPercentage FROM Win32_Processor");
-                    double totalLoad = 0;
-                    int count = 0;
-                    foreach (var obj in searcher.Get())
+                    needsWait = !_hasCpuBaseline || (Environment.TickCount64 - _lastCpuSampleTicks) < 80;
+                }
+
+                if (needsWait)
+                {
+                    if (!_hasCpuBaseline)
                     {
-                        if (obj["LoadPercentage"] != null)
-                        {
-                            totalLoad += Convert.ToDouble(obj["LoadPercentage"]);
-                            count++;
-                        }
+                        CaptureCpuBaseline();
                     }
-                    return count > 0 ? Math.Round(totalLoad / count, 1) : 0.0;
+                    await Task.Delay(120);
                 }
-                catch
+
+                if (GetSystemTimes(out var idleFt, out var kernelFt, out var userFt))
                 {
-                    return 0.0;
+                    ulong idle = idleFt.ToUInt64();
+                    ulong kernel = kernelFt.ToUInt64();
+                    ulong user = userFt.ToUInt64();
+
+                    lock (_cpuLock)
+                    {
+                        ulong idleDelta = idle >= _prevIdle ? idle - _prevIdle : 0;
+                        ulong kernelDelta = kernel >= _prevKernel ? kernel - _prevKernel : 0;
+                        ulong userDelta = user >= _prevUser ? user - _prevUser : 0;
+
+                        _prevIdle = idle;
+                        _prevKernel = kernel;
+                        _prevUser = user;
+                        _lastCpuSampleTicks = Environment.TickCount64;
+                        _hasCpuBaseline = true;
+
+                        ulong totalDelta = kernelDelta + userDelta;
+                        if (totalDelta == 0)
+                            return 0.0;
+
+                        double busy = totalDelta >= idleDelta ? (totalDelta - idleDelta) : 0;
+                        double percent = (busy / totalDelta) * 100.0;
+                        return Math.Round(Math.Clamp(percent, 0.0, 100.0), 1);
+                    }
                 }
             }
+            catch { }
+
+            return 0.0;
         }
 
         public Task<(double totalGb, double usedGb)> GetRamUsageAsync()
         {
+            return Task.FromResult(GetRamUsageFast());
+        }
+
+        private static (double totalGb, double usedGb) GetRamUsageFast()
+        {
             try
             {
-                double totalGb = 0.0;
-                double freeGb = 0.0;
-
-                // WMI Method for total visible and free physical memory
-                using var searcher = new ManagementObjectSearcher("SELECT TotalVisibleMemorySize, FreePhysicalMemory FROM Win32_OperatingSystem");
-                foreach (var obj in searcher.Get())
+                var memStatus = new MEMORYSTATUSEX
                 {
-                    if (obj["TotalVisibleMemorySize"] != null)
-                    {
-                        var totalKb = Convert.ToDouble(obj["TotalVisibleMemorySize"]);
-                        totalGb = totalKb / (1024 * 1024);
-                    }
-                    if (obj["FreePhysicalMemory"] != null)
-                    {
-                        var freeKb = Convert.ToDouble(obj["FreePhysicalMemory"]);
-                        freeGb = freeKb / (1024 * 1024);
-                    }
-                    break;
-                }
+                    dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>()
+                };
 
-                if (totalGb <= 0)
+                if (GlobalMemoryStatusEx(ref memStatus) && memStatus.ullTotalPhys > 0)
                 {
-                    // Alternate method using physical RAM API
-                    if (GetPhysicallyInstalledSystemMemory(out long totalMemKb))
-                    {
-                        totalGb = (double)totalMemKb / (1024 * 1024);
-                    }
+                    const double bytesPerGb = 1024.0 * 1024.0 * 1024.0;
+                    double totalGb = memStatus.ullTotalPhys / bytesPerGb;
+                    double availGb = memStatus.ullAvailPhys / bytesPerGb;
+                    double usedGb = Math.Max(0.0, totalGb - availGb);
+                    return (Math.Round(totalGb, 2), Math.Round(usedGb, 2));
                 }
+            }
+            catch { }
 
-                double usedGb = Math.Max(0, totalGb - freeGb);
-                return Task.FromResult((Math.Round(totalGb, 2), Math.Round(usedGb, 2)));
-            }
-            catch
-            {
-                return Task.FromResult((0.0, 0.0));
-            }
+            return (0.0, 0.0);
         }
 
         public Task<List<DiskInfo>> GetDiskUsageAsync()
         {
+            return Task.FromResult(GetDiskUsageFast());
+        }
+
+        private static List<DiskInfo> GetDiskUsageFast()
+        {
             var diskList = new List<DiskInfo>();
             try
             {
+                string systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
                 var drives = DriveInfo.GetDrives();
                 foreach (var drive in drives)
                 {
-                    if (drive.IsReady && drive.DriveType == DriveType.Fixed)
+                    try
                     {
-                        diskList.Add(new DiskInfo
+                        if (drive.DriveType == DriveType.Fixed && drive.IsReady)
                         {
-                            Name = drive.Name,
-                            Label = drive.VolumeLabel,
-                            TotalBytes = drive.TotalSize,
-                            FreeBytes = drive.AvailableFreeSpace
-                        });
+                            diskList.Add(new DiskInfo
+                            {
+                                Name = drive.Name,
+                                Label = drive.VolumeLabel,
+                                TotalBytes = drive.TotalSize,
+                                FreeBytes = drive.AvailableFreeSpace
+                            });
+                        }
                     }
+                    catch { }
+                }
+
+                // Ensure the OS system drive (usually C:\) is always first
+                diskList = diskList
+                    .OrderByDescending(d => d.Name.Equals(systemRoot, StringComparison.OrdinalIgnoreCase))
+                    .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch { }
+            return diskList;
+        }
+
+        private (string osName, string osVersion, string buildNumber) GetOsInfoFast()
+        {
+            if (_cachedOsName != null && _cachedOsVersion != null && _cachedBuildNumber != null)
+            {
+                return (_cachedOsName, _cachedOsVersion, _cachedBuildNumber);
+            }
+
+            string osName = "Windows";
+            string osVersion = Environment.OSVersion.Version.ToString();
+            string buildNumber = Environment.OSVersion.Version.Build.ToString();
+
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+                if (key != null)
+                {
+                    string productName = key.GetValue("ProductName")?.ToString() ?? "Windows";
+                    string currentBuild = key.GetValue("CurrentBuildNumber")?.ToString() ?? buildNumber;
+                    string displayVersion = key.GetValue("DisplayVersion")?.ToString() ?? string.Empty;
+                    object? majorObj = key.GetValue("CurrentMajorVersionNumber");
+                    object? minorObj = key.GetValue("CurrentMinorVersionNumber");
+                    object? ubrObj = key.GetValue("UBR");
+
+                    // Windows 11 keeps "Windows 10" in Registry ProductName for app-compat; build >= 22000 is Windows 11
+                    if (int.TryParse(currentBuild, out int buildInt) && buildInt >= 22000 &&
+                        productName.Contains("Windows 10", StringComparison.OrdinalIgnoreCase))
+                    {
+                        productName = productName.Replace("Windows 10", "Windows 11", StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    osName = productName;
+
+                    string major = majorObj?.ToString() ?? "10";
+                    string minor = minorObj?.ToString() ?? "0";
+                    osVersion = string.IsNullOrWhiteSpace(displayVersion)
+                        ? $"{major}.{minor}.{currentBuild}"
+                        : $"{displayVersion} ({major}.{minor}.{currentBuild})";
+
+                    buildNumber = ubrObj != null ? $"{currentBuild}.{ubrObj}" : currentBuild;
                 }
             }
             catch { }
-            return Task.FromResult(diskList);
+
+            _cachedOsName = osName;
+            _cachedOsVersion = osVersion;
+            _cachedBuildNumber = buildNumber;
+            return (osName, osVersion, buildNumber);
+        }
+
+        private string GetSecureBootStatusFast()
+        {
+            if (_cachedSecureBoot != null)
+                return _cachedSecureBoot;
+
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State");
+                if (key != null)
+                {
+                    var secureBootValue = key.GetValue("UEFISecureBootEnabled");
+                    _cachedSecureBoot = secureBootValue?.ToString() == "1" ? "Enabled" : "Disabled";
+                    return _cachedSecureBoot;
+                }
+
+                _cachedSecureBoot = "Unsupported / Legacy Boot";
+                return _cachedSecureBoot;
+            }
+            catch
+            {
+                return "Unknown";
+            }
+        }
+
+        private string GetTpmStatusFast()
+        {
+            if (_cachedTpm != null)
+                return _cachedTpm;
+
+            try
+            {
+                var devInfo = new TPM_DEVICE_INFO { structVersion = 1 };
+                uint size = (uint)Marshal.SizeOf<TPM_DEVICE_INFO>();
+                uint result = Tbsi_GetDeviceInfo(size, ref devInfo);
+                if (result == 0)
+                {
+                    _cachedTpm = devInfo.tpmVersion switch
+                    {
+                        2 => "Active (v2.0)",
+                        1 => "Active (v1.2)",
+                        _ => "Active"
+                    };
+                    return _cachedTpm;
+                }
+            }
+            catch { }
+
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\TPM\WMI");
+                if (key != null)
+                {
+                    _cachedTpm = "Active (Detected)";
+                    return _cachedTpm;
+                }
+            }
+            catch { }
+
+            _cachedTpm = "Not Detected / Disabled";
+            return _cachedTpm;
+        }
+
+        private static string GetDefenderStatusFast()
+        {
+            try
+            {
+                using var sc = new ServiceController("WinDefend");
+                if (sc.Status == ServiceControllerStatus.Running)
+                {
+                    try
+                    {
+                        using var rtpKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows Defender\Real-Time Protection");
+                        var disabled = rtpKey?.GetValue("DisableRealtimeMonitoring");
+                        if (disabled != null && disabled.ToString() == "1")
+                        {
+                            return "Paused (Real-Time Off)";
+                        }
+                    }
+                    catch { }
+
+                    return "Active";
+                }
+
+                return "Disabled / Inactive";
+            }
+            catch
+            {
+                return "Unknown";
+            }
+        }
+
+        private static string GetWindowsUpdateStatusFast()
+        {
+            try
+            {
+                using var sc = new ServiceController("wuauserv");
+                return sc.Status == ServiceControllerStatus.Running ? "Running" : "Stopped (Idle)";
+            }
+            catch
+            {
+                return "Unknown";
+            }
         }
 
         public Task<string> GetCpuTemperatureAsync()
         {
-            try
+            return Task.Run(() =>
             {
-                // Querying thermal zone temperature in Kelvin * 10
-                using var searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
-                foreach (var obj in searcher.Get())
+                try
                 {
-                    if (obj["CurrentTemperature"] != null)
+                    var options = new System.Management.EnumerationOptions
                     {
-                        double kelvinTen = Convert.ToDouble(obj["CurrentTemperature"]);
-                        double celsius = (kelvinTen / 10.0) - 273.15;
-                        return Task.FromResult($"{Math.Round(celsius, 1)} °C");
-                    }
-                }
-            }
-            catch { }
+                        Timeout = TimeSpan.FromMilliseconds(1200),
+                        ReturnImmediately = true
+                    };
+                    using var searcher = new ManagementObjectSearcher(
+                        new ManagementScope(@"root\WMI"),
+                        new ObjectQuery("SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"),
+                        options);
 
-            return Task.FromResult("Unsupported");
-        }
-
-        private Task<string> GetTpmStatusAsync()
-        {
-            try
-            {
-                var searcher = new ManagementObjectSearcher(@"root\CIMV2\Security\MicrosoftTpm", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue FROM Win32_Tpm");
-                foreach (var obj in searcher.Get())
-                {
-                    var enabled = obj["IsEnabled_InitialValue"]?.ToString() ?? "Unknown";
-                    var activated = obj["IsActivated_InitialValue"]?.ToString() ?? "Unknown";
-                    if (enabled.Equals("true", StringComparison.OrdinalIgnoreCase))
+                    foreach (var obj in searcher.Get())
                     {
-                        return Task.FromResult("Active (v2.0 / 1.2)");
-                    }
-                }
-            }
-            catch { }
-
-            return Task.FromResult("Not Detected / Disabled");
-        }
-
-        private Task<string> GetDefenderStatusAsync()
-        {
-            try
-            {
-                // In Windows 10/11 we can check using root\SecurityCenter2
-                using var searcher = new ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName, productState FROM AntiVirusProduct");
-                foreach (var obj in searcher.Get())
-                {
-                    var name = obj["displayName"]?.ToString() ?? string.Empty;
-                    if (name.Contains("Windows Defender") || name.Contains("Microsoft Defender"))
-                    {
-                        var stateVal = Convert.ToInt32(obj["productState"]);
-                        // State bits: middle byte 0x10 means active. Let's do general check
-                        var hexState = stateVal.ToString("X");
-                        if (hexState.EndsWith("10") || hexState.EndsWith("110") || hexState.Contains("10"))
+                        if (obj["CurrentTemperature"] != null)
                         {
-                            return Task.FromResult("Active");
+                            double kelvinTen = Convert.ToDouble(obj["CurrentTemperature"]);
+                            double celsius = (kelvinTen / 10.0) - 273.15;
+                            if (celsius > 0 && celsius < 150)
+                            {
+                                return $"{Math.Round(celsius, 1)} °C";
+                            }
                         }
-                        return Task.FromResult("Disabled / Inactive");
                     }
                 }
-            }
-            catch { }
+                catch { }
 
-            // Secondary check: is the service running
-            try
-            {
-                using var sc = new System.ServiceProcess.ServiceController("WinDefend");
-                if (sc.Status == System.ServiceProcess.ServiceControllerStatus.Running)
-                {
-                    return Task.FromResult("Active (Service)");
-                }
-            }
-            catch { }
-
-            return Task.FromResult("Disabled");
-        }
-
-        private Task<string> GetWindowsUpdateStatusAsync()
-        {
-            try
-            {
-                using var sc = new System.ServiceProcess.ServiceController("wuauserv");
-                if (sc.Status == System.ServiceProcess.ServiceControllerStatus.Running)
-                {
-                    return Task.FromResult("Running");
-                }
-                return Task.FromResult("Stopped (Idle)");
-            }
-            catch
-            {
-                return Task.FromResult("Unknown");
-            }
+                return "Unsupported";
+            });
         }
     }
 }

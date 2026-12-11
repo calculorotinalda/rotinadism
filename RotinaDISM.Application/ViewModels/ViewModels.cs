@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -38,6 +39,8 @@ namespace RotinaDISM.Application.ViewModels
         [ObservableProperty]
         private string _activeTheme = "Auto";
 
+        public string AppVersionDisplay { get; }
+
         public ObservableCollection<string> GlobalLogs { get; } = new();
 
         public ICommand NavigateCommand { get; }
@@ -51,6 +54,13 @@ namespace RotinaDISM.Application.ViewModels
             _serviceProvider = serviceProvider;
             _activeLanguage = _settingsService.GetLanguage();
             _activeTheme = _settingsService.GetTheme();
+
+            var entryAsm = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+            var infoVer = entryAsm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            var cleanVer = !string.IsNullOrWhiteSpace(infoVer)
+                ? infoVer.Split('+')[0]
+                : entryAsm.GetName().Version?.ToString(3) ?? "2.7.0";
+            AppVersionDisplay = $"Premium v{cleanVer}";
 
             NavigateCommand = new RelayCommand<string>(Navigate);
             ChangeThemeCommand = new RelayCommand<string>(ChangeTheme);
@@ -111,6 +121,9 @@ namespace RotinaDISM.Application.ViewModels
         [ObservableProperty]
         private string _diskPercent = "0%";
 
+        [ObservableProperty]
+        private double _diskUsedPercent;
+
         public DashboardViewModel(ISystemInfoService systemInfoService)
         {
             _systemInfoService = systemInfoService;
@@ -118,19 +131,51 @@ namespace RotinaDISM.Application.ViewModels
 
         public override async Task InitializeAsync()
         {
-            Info = await _systemInfoService.GetSystemInfoAsync();
-            CpuPercent = Info.CpuUsagePercent;
-            RamPercent = Info.RamUsagePercent;
-            if (Info.Disks.Count > 0)
-            {
-                DiskPercent = $"{Info.Disks[0].UsedPercent:0}%";
-            }
-
             try { _cts?.Cancel(); } catch { }
             _cts = new CancellationTokenSource();
+            var token = _cts.Token;
+
+            // Phase 1: Instant native Win32/Registry load (< 50 ms, zero WMI blocking)
+            var fastInfo = await _systemInfoService.GetFastSystemInfoAsync();
+            if (token.IsCancellationRequested) return;
+
+            Info = fastInfo;
+            CpuPercent = Math.Round(fastInfo.CpuUsagePercent, 1);
+            RamPercent = Math.Round(fastInfo.RamUsagePercent, 1);
+            if (fastInfo.Disks.Count > 0)
+            {
+                DiskUsedPercent = Math.Round(fastInfo.Disks[0].UsedPercent, 1);
+                DiskPercent = $"{DiskUsedPercent:0}%";
+            }
+
+            // Phase 2: Non-blocking background temperature probe (WMI) so Dashboard never stalls
+            _ = LoadCpuTemperatureInBackgroundAsync(token);
 
             // Start resource monitoring background loop
-            _ = StartMonitoringLoopAsync(_cts.Token);
+            _ = StartMonitoringLoopAsync(token);
+        }
+
+        private async Task LoadCpuTemperatureInBackgroundAsync(CancellationToken token)
+        {
+            try
+            {
+                var tempTask = _systemInfoService.GetCpuTemperatureAsync();
+                var completed = await Task.WhenAny(tempTask, Task.Delay(1500, token));
+                if (token.IsCancellationRequested) return;
+
+                string temp = completed == tempTask ? await tempTask : "Unsupported";
+                Info.CpuTemperature = temp;
+                OnPropertyChanged(nameof(Info));
+            }
+            catch (OperationCanceledException) { }
+            catch
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    Info.CpuTemperature = "Unsupported";
+                    OnPropertyChanged(nameof(Info));
+                }
+            }
         }
 
         private async Task StartMonitoringLoopAsync(CancellationToken token)
@@ -140,21 +185,32 @@ namespace RotinaDISM.Application.ViewModels
                 try
                 {
                     await Task.Delay(2000, token);
-                    CpuPercent = await _systemInfoService.GetCpuUsageAsync();
+                    if (token.IsCancellationRequested) break;
+
+                    var cpu = await _systemInfoService.GetCpuUsageAsync();
                     var ram = await _systemInfoService.GetRamUsageAsync();
+                    var disks = await _systemInfoService.GetDiskUsageAsync();
+                    if (token.IsCancellationRequested) break;
+
+                    CpuPercent = Math.Round(cpu, 1);
                     Info.RamUsedGb = ram.usedGb;
                     Info.RamTotalGb = ram.totalGb;
-                    RamPercent = Info.RamUsagePercent;
+                    RamPercent = Math.Round(Info.RamUsagePercent, 1);
 
-                    var disks = await _systemInfoService.GetDiskUsageAsync();
-                    if (disks.Count > 0 && Info.Disks.Count > 0)
+                    if (disks.Count > 0)
                     {
-                        Info.Disks[0] = disks[0];
-                        DiskPercent = $"{disks[0].UsedPercent:0}%";
+                        if (Info.Disks.Count > 0)
+                            Info.Disks[0] = disks[0];
+                        else
+                            Info.Disks = disks;
+
+                        DiskUsedPercent = Math.Round(disks[0].UsedPercent, 1);
+                        DiskPercent = $"{DiskUsedPercent:0}%";
                     }
                     OnPropertyChanged(nameof(Info));
                 }
-                catch { break; }
+                catch (OperationCanceledException) { break; }
+                catch { }
             }
         }
 

@@ -33,7 +33,7 @@
                     <ui:SymbolIcon Symbol="Shield24" FontSize="28" Foreground="{DynamicResource SystemAccentColorBrush}" />
                     <StackPanel Margin="12,0,0,0">
                         <TextBlock Text="RotinaDISM" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="Premium v2.6.8" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding AppVersionDisplay}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
 

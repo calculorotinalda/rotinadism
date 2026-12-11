@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Version>2.7.0</Version>
+    <AssemblyVersion>2.7.0.0</AssemblyVersion>
+    <FileVersion>2.7.0.0</FileVersion>
+    <Product>RotinaDISM</Product>
+    <Company>RotinaDISM</Company>
+    <Authors>RotinaDISM</Authors>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

@@ -54,5 +54,20 @@ namespace RotinaDISM.Tests
 
             Assert.Equal(25.0, sysInfo.RamUsagePercent);
         }
+
+        [Fact]
+        public async System.Threading.Tasks.Task TestFastSystemInfoLoadsQuickly()
+        {
+            var service = new SystemInfoService();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var info = await service.GetFastSystemInfoAsync();
+            sw.Stop();
+
+            Assert.False(string.IsNullOrWhiteSpace(info.ComputerName));
+            Assert.False(string.IsNullOrWhiteSpace(info.OsName));
+            Assert.True(info.RamTotalGb > 0);
+            Assert.NotEmpty(info.Disks);
+            Assert.True(sw.ElapsedMilliseconds < 1500, $"Expected fast load < 1500ms, took {sw.ElapsedMilliseconds}ms");
+        }
     }
 }
